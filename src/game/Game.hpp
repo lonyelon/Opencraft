@@ -11,7 +11,7 @@
 #include <game/world/World.hpp>
 #include <engine/LoadTexture.hpp>
 #include <engine/config/ConfigLoader.hpp>
-#include <game/world/Sphere.h>
+#include <game/Sphere.h>
 #include <game/Player.hpp>
 #include <engine/model/ModelLoader.hpp>
 

@@ -1,5 +1,5 @@
 set_languages("c++23")
-target("app")
+target("Opencraft")
   set_kind("binary")
   add_files("src/**.cpp", "src/**.cppm", "lib/src/**.cpp")
   add_includedirs("src", "lib/include")

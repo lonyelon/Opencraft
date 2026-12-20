@@ -90,7 +90,8 @@ void Game::start(std::string worldName, int seed) {
     ConfigLoader cf = ConfigLoader("./bin/game.conf");
     this->fov = cf.getFloat("render.fov");
     this->renderDistance = cf.getFloat("render.distance");
-    this->useMipmap = cf.getInt("render.mipmap");
+    this->use_mipmap = cf.getInt("render.mipmap");
+    this->aniso_level = cf.getFloat("render.aniso");
     printf("Configuration loaded!");
 
     // Skybox.
@@ -104,8 +105,8 @@ void Game::start(std::string worldName, int seed) {
     glUseProgram(shaderProgram);
 
     // Textures
-    this->dirtTex = loadTexture("textures.png", this->useMipmap);
-    this->skyTex = loadTexture("sky.png", this->useMipmap);
+    this->blocks_texture = loadTexture("textures.png", this->use_mipmap, this->aniso_level);
+    this->sky_texture = loadTexture("sky.png", this->use_mipmap, this->aniso_level);
     printf("Textures loaded!.\n");
 
     // Create player and world
@@ -175,7 +176,7 @@ void Game::loop() {
         glClear(GL_COLOR_BUFFER_BIT);
         glClear(GL_DEPTH_BUFFER_BIT);
 
-        glBindTexture(GL_TEXTURE_2D, this->dirtTex);
+        glBindTexture(GL_TEXTURE_2D, this->blocks_texture);
 
         glm::mat4 model = glm::mat4(1.0f);
         glUniformMatrix4fv(glGetUniformLocation(shaderProgram, "model"), 1, GL_FALSE, glm::value_ptr(model));
@@ -183,7 +184,7 @@ void Game::loop() {
         world->draw();
         this->player->gravity(0.05);
 
-        glBindTexture(GL_TEXTURE_2D, skyTex);
+        glBindTexture(GL_TEXTURE_2D, sky_texture);
         model = glm::translate(glm::mat4(1.0f),
                                glm::vec3(this->player->get_camera()->x,
                                          this->player->get_camera()->y,

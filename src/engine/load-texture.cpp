@@ -8,54 +8,50 @@ module;
 module engine;
 import std;
 
-GLuint loadTexture(const std::string path, int mipmap_level) {
-    // load and create a texture
-    // -------------------------
+GLuint loadTexture(std::string path, int mipmap_level, float aniso_level) {
+    path = "bin/textures/" + path;
+
     GLuint texture;
     glGenTextures(1, &texture);
-    glBindTexture(GL_TEXTURE_2D,
-                  texture); // all upcoming GL_TEXTURE_2D operations now have effect on this texture object
+    glBindTexture(GL_TEXTURE_2D, texture);
 
-    // set the texture wrapping parameters
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S,
-                    GL_REPEAT);    // set texture wrapping to GL_REPEAT (default wrapping method)
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
 
-    // set texture filtering parameters
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
 
-    // TODO: store the GL* stuff on mipmap_level.
-    // TODO: add default.
-    switch (mipmap_level) {
-        case 0:
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-            break;
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, mipmap_level);
 
-        case 1:
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_NEAREST);
-            break;
+    glGetFloatv(0x84FF, &aniso_level);
+    glTexParameterf(GL_TEXTURE_2D, 0x84FE, aniso_level);
 
-        case 2:
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_LINEAR);
-            break;
-    }
-
-    float aniso = 16.0f;
-    glGetFloatv(0x84FF, &aniso);
-    glTexParameterf(GL_TEXTURE_2D, 0x84FE, 16.0);
-
-    // load image, create texture and generate mipmaps
     int width, height, nrChannels;
-    std::string p = "bin/textures/" + path;
-    unsigned char *data = stbi_load(p.c_str(), &width, &height, &nrChannels, 0);
+    unsigned char *data = stbi_load(path.c_str(),
+                                    &width,
+                                    &height,
+                                    &nrChannels,
+                                    0);
     if (data) {
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, data);
-
-        if (mipmap_level > 0)
-            gluBuild2DMipmaps(GL_TEXTURE_2D, GL_RGB, width, height, GL_RGBA, GL_UNSIGNED_BYTE, data); //con mimap
-
+        glTexImage2D(GL_TEXTURE_2D,
+                     0,
+                     GL_RGB,
+                     width,
+                     height,
+                     0,
+                     GL_RGBA,
+                     GL_UNSIGNED_BYTE,
+                     data);
+          if (mipmap_level > GL_NEAREST)
+              gluBuild2DMipmaps(GL_TEXTURE_2D,
+                                GL_RGB,
+                                width,
+                                height,
+                                GL_RGBA,
+                                GL_UNSIGNED_BYTE,
+                                data);
     } else {
-        std::cout << "Failed to load texture" << std::endl;
+      // FIXME: Add an exception here.
+        std::println("Failed to load texture");
     }
     stbi_image_free(data);
 

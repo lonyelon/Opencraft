@@ -1,6 +1,7 @@
 module;
 #include <glad/glad.h>
 #include <GLFW/glfw3.h>
+#include <GL/glu.h>
 
 export module game;
 
@@ -39,15 +40,17 @@ private:
 public:
     std::shared_ptr<Model> cubeModel, grassModel, fluidModel;
 
-    int useMipmap = 1;
+    int use_mipmap = GL_NEAREST_MIPMAP_NEAREST;
+    float aniso_level = 16.0f;
     float renderDistance, fov;
-    unsigned int SCR_WIDTH = 2560;
+    unsigned int SCR_WIDTH = 2560; // TODO: Make this dynamic.
     unsigned int SCR_HEIGHT = 1440;
     GLuint shaderProgram;
 
     GLFWwindow *window;
-    GLuint dirtTex;
-    GLuint skyTex;
+
+    GLuint blocks_texture;
+    GLuint sky_texture;
 
     bool debug_mode = false;
 

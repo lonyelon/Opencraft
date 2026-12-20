@@ -10,8 +10,7 @@ The game is currently designed to be ran exclusively on NixOS.
 
 ```bash
 nix develop
-cmake .
-make
+xmake
 ```
 
 ## License

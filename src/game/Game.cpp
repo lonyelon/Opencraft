@@ -2,6 +2,8 @@
 
 #include <filesystem>
 
+import engine;
+
 extern std::unique_ptr<Game> game;
 
 extern GLuint setShaders(const char *nVertx, const char *nFrag);

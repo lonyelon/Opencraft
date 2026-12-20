@@ -14,7 +14,7 @@
         src = ./.;
   
         nativeBuildInputs = with pkgs; [
-          cmake
+          xmake
           gcc
           gdb
           valgrind
@@ -31,8 +31,7 @@
         ];
   
         buildPhase = ''
-          cmake .
-          make
+          xmake
         '';
   
         installPhase = ''

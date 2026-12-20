@@ -19,9 +19,9 @@ void _getKeyboardInput(GLFWwindow* window,
                       int action,
                       int mods) {
     if (action == GLFW_PRESS)
-        game->getKeyHandler()->addKey(key);
+        game->getKeyHandler()->pressKey(key);
     else if (action == GLFW_RELEASE)
-        game->getKeyHandler()->removeKey(key);
+        game->getKeyHandler()->releaseKey(key);
 }
 
 void processInput(GLFWwindow *window) {

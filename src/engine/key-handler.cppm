@@ -1,64 +1,79 @@
 export module engine:key_handler;
 
 import std;
-import :keyboard.key_converter;
+import :config_loader;
 
-struct KeyPair {
-    std::string name;
-    int key;
-    bool pressed;
+struct KeyData {
+  int code;
+  bool pressed;
+  std::string name;
+
+  KeyData(int code, bool pressed, std::string name)
+    : code(code),
+      pressed(pressed),
+      name(name) {};
 };
 
 export struct KeyHandler {
-    KeyConverter *kc;
-    std::vector<KeyPair> keys;
-    bool isKeyPresent(int key);
-
     KeyHandler();
+  
+    std::map<int, std::shared_ptr<KeyData>> keymap_by_code;
+    std::map<std::string, std::shared_ptr<KeyData>> keymap_by_name;
 
-    void addKey (int key);
-    void removeKey (int key);
+    bool hasKey(int key_code);
+    bool hasKey(std::string key_name);
 
-    KeyConverter *getKeyConverter();
+    void pressKey(int key);
+    void releaseKey(int key);
+
+    std::string getKeyName(int key);
+    int getKeyCode(std::string name);
 };
 
 KeyHandler::KeyHandler() {
-    this->kc = new KeyConverter();
+    auto config_loader = std::make_unique<ConfigLoader>("./bin/keyboard.conf");
+
+    auto key_names = config_loader->getVariables();
+    for (auto &key_name : key_names) {
+        auto key_code = config_loader->getInt(key_name);
+        auto key_data = std::make_shared<KeyData>(key_code,
+                                                 0,
+                                                 key_name);
+        this->keymap_by_code[key_code] = key_data;
+        this->keymap_by_name[key_name] = key_data;
+    }
 }
 
-bool KeyHandler::isKeyPresent(int key) {
-    for (auto k: this->keys)
-        if (k.key == key)
+// FIXME: has()
+bool KeyHandler::hasKey(int key_code) {
+    for (auto &kv : this->keymap_by_code)
+        if (kv.first == key_code)
             return true;
-
     return false;
 }
 
-void KeyHandler::addKey(int key) {
-    if (!this->isKeyPresent(key)) {
-        KeyPair k;
-        k.key = key;
-        k.pressed = true;
-        k.name = "";
-
-        this->keys.push_back(k);
-    } else {
-        for (std::size_t i = 0; i < this->keys.size(); i++)
-            if (this->keys[i].key == key)
-                this->keys[i].pressed = true;
-    }
+// FIXME: has()
+bool KeyHandler::hasKey(std::string key_name) {
+    for (auto &kv : this->keymap_by_name)
+        if (kv.first == key_name)
+            return true;
+    return false;
 }
 
-void KeyHandler::removeKey(int key) {
-    for (std::size_t i = 0; i < this->keys.size(); i++) {
-        std::string keyname = this->kc->getKeyName(this->keys[i].key);
-        if (this->keys[i].key == key) {
-            //this->keys.erase(this->keys.begin() + i);
-            this->keys[i].pressed = false;
-        }
-    }
+void KeyHandler::pressKey(int key) {
+    if (this->hasKey(key))
+        this->keymap_by_code[key]->pressed = true;
 }
 
-KeyConverter *KeyHandler::getKeyConverter() {
-    return this->kc;
+void KeyHandler::releaseKey(int key) {
+    if (this->hasKey(key))
+        this->keymap_by_code[key]->pressed = true;
+}
+
+std::string KeyHandler::getKeyName(int key) {
+    return this->hasKey(key) ? this->keymap_by_code[key]->name : "";
+}
+
+int KeyHandler::getKeyCode(std::string name) {
+    return this->hasKey(name) ? this->keymap_by_name[name]->code : 0;
 }

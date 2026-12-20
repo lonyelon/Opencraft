@@ -7,31 +7,31 @@ module game;
 import engine;
 import std;
 
+// TODO: Add a helper function that makes calls to functions when x pressed.
+//       for example:
+//       add_handler("special.worldgen", do_something_cool);
 void handle_keyboard(Game& game) {
     auto key_handler = game.getKeyHandler();
-    for (std::size_t i = 0; i < key_handler->keys.size(); i++) {
-        auto k = key_handler->keys[i];
-
-        std::string keyname = key_handler->kc->getKeyName(k.key);
-        if (keyname.compare("") == 0)
+    for (auto &kv : key_handler->keymap_by_name) {
+        if (kv.first.compare("") == 0)
             continue;
 
-        if (keyname.compare("move.jump") == 0 && k.pressed) {
+        if (kv.first.compare("move.jump") == 0 && kv.second->pressed) {
             game.getPlayer()->jump();
             continue;
         }
 
-        if (keyname.compare("move.sprint") == 0) {
-            game.getPlayer()->setSprint(k.pressed);
+        if (kv.first.compare("move.sprint") == 0) {
+            game.getPlayer()->setSprint(kv.second->pressed);
             continue;
         }
 
-        if (keyname.compare("move.forward") == 0 && k.pressed) {
+        if (kv.first.compare("move.forward") == 0 && kv.second->pressed) {
             game.getPlayer()->move(-cos(game.getPlayer()->get_camera()->getRotX()), 0, sin(game.getPlayer()->get_camera()->getRotX()));
             continue;
         }
 
-        if (keyname.compare("move.left") == 0 && k.pressed) {
+        if (kv.first.compare("move.left") == 0 && kv.second->pressed) {
             game.getPlayer()->move(
                     -cos(glm::half_pi<float>() + game.getPlayer()->get_camera()->getRotX()),
                     0,
@@ -40,7 +40,7 @@ void handle_keyboard(Game& game) {
             continue;
         }
 
-        if (keyname.compare("move.backward") == 0 && k.pressed) {
+        if (kv.first.compare("move.backward") == 0 && kv.second->pressed) {
             game.getPlayer()->move(
                     cos(game.getPlayer()->get_camera()->getRotX()),
                     0,
@@ -49,7 +49,7 @@ void handle_keyboard(Game& game) {
             continue;
         }
 
-        if (keyname.compare("move.right") == 0 && k.pressed) {
+        if (kv.first.compare("move.right") == 0 && kv.second->pressed) {
             game.getPlayer()->move(
                     cos(glm::half_pi<float>() + game.getPlayer()->get_camera()->getRotX()),
                     0,
@@ -58,10 +58,10 @@ void handle_keyboard(Game& game) {
             continue;
         }
 
-        if (keyname.compare("special.worldgen") == 0 && k.pressed) {
+        if (kv.first.compare("special.worldgen") == 0 && kv.second->pressed) {
             game.getWorld()->setSeed(rand() % 2000000);
             game.getWorld()->genChunks();
-            key_handler->keys.erase(key_handler->keys.begin() + i);
+            kv.second->pressed = false;
             continue;
         }
     }

@@ -100,7 +100,7 @@ void Chunk::getCubeVisibleSides(int x, int y, int z) {
 }
 
 void Chunk::getVisibleCubes() {
-    if (this->updated)
+    if (this->state == ChunkState::Created)
         return;
 
     if (this->renderedCubes.size() != 0)
@@ -118,7 +118,7 @@ void Chunk::getVisibleCubes() {
     this->updateModel();
 
     this->mutex.lock();
-    this->updated = true;
+    this->state = ChunkState::Ready;
     this->mutex.unlock();
 
 }
@@ -165,7 +165,7 @@ void Chunk::save() {
     if (game->debug_mode)
         return;
 
-    if (!this->generated)
+    if (this->state < ChunkState::Generated)
         return;
     
     this->mutex.lock();
@@ -250,7 +250,7 @@ void Chunk::load() {
             }
         }
 
-        this->generated = true;
+        this->state = ChunkState::Generated;
 
         file.close();
     }
@@ -308,36 +308,48 @@ void Chunk::setCube(std::shared_ptr<Cube> c, Position<int> pos, bool lockMutex) 
     if (auto world_lock = this->world.lock()) {
         if (pos.x == 0) {
             auto chunk = world_lock->getChunk(this->position.x - 1, this->position.y, this->position.z);
-            if (chunk != nullptr)
-                chunk->setUpdated(false);
+            if (chunk != nullptr) {
+                if (chunk->getState() > ChunkState::Generated)
+                    chunk->setState(ChunkState::Generated);
+            }
         } else if (pos.x == Chunk::W - 1) {
             auto chunk = world_lock->getChunk(this->position.x + 1, this->position.y, this->position.z);
-            if (chunk != nullptr)
-                chunk->setUpdated(false);
+            if (chunk != nullptr) {
+                if (chunk->getState() > ChunkState::Generated)
+                    chunk->setState(ChunkState::Generated);
+            }
         }
 
         if (pos.y == 0) {
             auto chunk = world_lock->getChunk(this->position.x, this->position.y - 1, this->position.z);
-            if (chunk != nullptr) 
-                chunk->setUpdated(false);
+            if (chunk != nullptr) {
+                if (chunk->getState() > ChunkState::Generated)
+                    chunk->setState(ChunkState::Generated);
+            }
         } else if (pos.y == Chunk::H - 1) {
             auto chunk = world_lock->getChunk(this->position.x, this->position.y + 1, this->position.z);
-            if (chunk != nullptr)
-                chunk->setUpdated(false);
+            if (chunk != nullptr) {
+                if (chunk->getState() > ChunkState::Generated)
+                    chunk->setState(ChunkState::Generated);
+            }
         }
 
         if (pos.z == 0) {
             auto chunk = world_lock->getChunk(this->position.x, this->position.y, this->position.z - 1);
-            if (chunk != nullptr)
-                chunk->setUpdated(false);
+            if (chunk != nullptr) {
+                if (chunk->getState() > ChunkState::Generated)
+                    chunk->setState(ChunkState::Generated);
+            }
         } else if (pos.z == Chunk::Z - 1) {
             auto chunk = world_lock->getChunk(this->position.x, this->position.y, this->position.z + 1);
-            if (chunk != nullptr)
-                chunk->setUpdated(false);
+            if (chunk != nullptr) {
+                if (chunk->getState() > ChunkState::Generated)
+                    chunk->setState(ChunkState::Generated);
+            }
         }
     }
 
-    this->updated = false;
+    this->state = ChunkState::Generated;
 
     if (lockMutex)
         this->mutex.unlock();

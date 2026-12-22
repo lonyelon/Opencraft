@@ -9,6 +9,12 @@ import :world.cube;
 
 export class World;
 
+export enum ChunkState {
+    Created,
+    Generated,
+    Ready
+};
+
 export class Chunk : public WorldObject,
                      public std::enable_shared_from_this<Chunk> {
 private:
@@ -17,10 +23,9 @@ private:
 
     std::array<std::shared_ptr<Cube>, CHUNK_SIZE * CHUNK_SIZE * CHUNK_SIZE> cubes;
     std::vector<std::shared_ptr<Cube>> renderedCubes;
-    bool updated = false;
+    ChunkState state = ChunkState::Created;
 
 public:
-    bool generated = false;
     std::mutex mutex;
     
     static const int W = CHUNK_SIZE, H = CHUNK_SIZE, Z = CHUNK_SIZE;
@@ -41,8 +46,6 @@ public:
 
     void getCubeVisibleSides(int x, int y, int z);
 
-    bool isGenerated() const { return this->generated; };
-
     void genVao();
 
     void getVisibleCubes();
@@ -52,9 +55,7 @@ public:
     int getCubeCount() { return this->renderedCubes.size(); };
 
     int getX() const { return this->position.x; };
-
     int getY() const { return this->position.y; };
-
     int getZ() const { return this->position.z; };
 
     void save();
@@ -65,13 +66,14 @@ public:
 
     std::weak_ptr<World> getWorld();
 
-    void setUpdated(bool update) { this->updated = update; };
-
-    bool isDrawn() const {
-        return this->chunkModel != nullptr && this->chunkModel->getVao() != 0;
+    void setState(ChunkState state) {
+        this->mutex.lock();
+        this->state = state;
+        this->mutex.unlock();
     }
-
-    int isUpdated() const { return this->updated; };
+    ChunkState getState() const {
+        return this->state;
+    }
 
     void update() {};
 

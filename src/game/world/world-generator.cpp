@@ -7,18 +7,16 @@ import engine;
 import std;
 
 void WorldGenerator::genChunkTerrain(std::shared_ptr<Chunk> chunk) {
-    const float xCoordRed = 750*Cube::size_reduction;
-    const float yCoordRed = 750*Cube::size_reduction;
-    const float zCoordRed = 750*Cube::size_reduction;
-    const float ystrech = 50*Cube::size_reduction;
-    const int heightIncrease = -60*Cube::size_reduction;
-
-    const int waterHeight = 40*Cube::size_reduction + heightIncrease;
-
+    const float xCoordRed = 750*Cube::size_reduction,
+                yCoordRed = 750*Cube::size_reduction,
+                zCoordRed = 750*Cube::size_reduction,
+                ystrech = 50*Cube::size_reduction;
+    const int heightIncrease = -60*Cube::size_reduction,
+              waterHeight = 40*Cube::size_reduction + heightIncrease;
     Position<int> chunkPosition = chunk->position;
 
     chunk->load();
-    if (chunk->generated)
+    if (chunk->getState() >= ChunkState::Generated)
         return;
 
     // Precalculate terrain height.
@@ -131,7 +129,7 @@ void WorldGenerator::genChunkTerrain(std::shared_ptr<Chunk> chunk) {
         }
     }*/
 
-    chunk->generated = true;
+    chunk->setState(ChunkState::Generated);
 
     chunk->save();
 }
@@ -178,7 +176,7 @@ void _genChunkOrItsVAO(std::shared_ptr<Chunk> ck, int x, int y, int z, std::weak
         auto chunk = world_lock->getChunk(ck->getX() + x, ck->getY() + y, ck->getZ() + z);
         if (chunk == nullptr) {
             world_lock->genChunkAt(true, ck->getX() + x, ck->getY() + y, ck->getZ() + z);
-        } else if (!chunk->isGenerated() || !chunk->isUpdated() || !chunk->isDrawn()) {
+        } else if (chunk->getState() != ChunkState::Ready) {
             chunk->getVisibleCubes();
             chunk->genVao();
             world_lock->addChunkToQueue(chunk);

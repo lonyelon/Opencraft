@@ -11,8 +11,6 @@ World::World(std::string name, int seed) {
     this->seed = seed;
     this->size = 15;
     this->chunkCount = 0;
-    this->genThread = nullptr;
-    this->updateWorld = false;
 
     this->terrainNoise.SetSeed(seed);
     this->terrainNoise.SetFrequency(1.5);
@@ -77,9 +75,7 @@ void World::genChunks() {
 
     printf("Reserving memory for the world...\n");
 
-    this->updateWorld = false;
-    if (this->genThread != nullptr)
-        this->genThread->join();
+    this->gen_thread = std::jthread{}; // Reset jthread.
     // TODO: clear map.
     this->chunks.clear();
     this->chunkCount = 0;
@@ -106,18 +102,17 @@ void World::genChunks() {
         (int)free_space_y.z/Chunk::Z
     );
 
-    std::array<std::thread, threadCount> t;
-    for (int i = 0; i < threadCount; i++)
-        t[i] = std::thread(WorldGenerator::genChunksAroundPoint,
-                           &(this->chunks),
-                           &(this->chunkCount),
-                           this->size,
-                           weak_from_this(),
-                           playerChunkPosition,
-                           i,
-                           threadCount);
-
-    for (auto& thread: t)
+    std::array<std::thread, threadCount> threads;
+    for (std::size_t i = 0; i < threadCount; i++)
+        threads[i] = std::thread(WorldGenerator::genChunksAroundPoint,
+                                 &(this->chunks),
+                                 &(this->chunkCount),
+                                 this->size,
+                                 weak_from_this(),
+                                 playerChunkPosition,
+                                 i,
+                                 threadCount);
+    for (auto& thread: threads)
         thread.join();
 
     std::chrono::steady_clock::time_point end = std::chrono::steady_clock::now();
@@ -128,20 +123,23 @@ void World::genChunks() {
 
     begin = std::chrono::steady_clock::now();
 
-    for (int i = 0; i < threadCount; i++)
-        t[i] = std::thread(WorldGenerator::genVAOs, &(this->chunks), i, threadCount);
-
-    for (int i = 0; i < threadCount; i++) {
-        printf("Rendered chunk %d/%d\n", i + 1, threadCount);
-        t[i].join();
+    for (std::size_t i = 0; i < threadCount; i++)
+        threads[i] = std::thread(WorldGenerator::genVAOs,
+                                 &(this->chunks),
+                                 i,
+                                 threadCount);
+    for (std::size_t i = 0; i < threadCount; i++) {
+        printf("Rendered chunk %ld/%d\n", i + 1, threadCount);
+        threads[i].join();
     }
 
     end = std::chrono::steady_clock::now();
 
     std::cout << "Took " << std::chrono::duration_cast<std::chrono::milliseconds>(end - begin).count() << "[ms]" << std::endl;
 
-    this->updateWorld = true;
-    this->genThread = std::make_unique<std::thread>(WorldGenerator::worldUpdate, game->getWorld(), game->getPlayer());
+    this->gen_thread = std::jthread(WorldGenerator::worldUpdate,
+                                    game->getWorld(),
+                                    game->getPlayer());
 
     printf("Complete!\n");
 }
@@ -244,10 +242,6 @@ void World::saveWorld() {
     file.close();
 }
 
-bool World::isWorldUpdating() const {
-    return this->updateWorld;
-};
-
 std::string World::getName() {
     return this->name;
 };
@@ -269,10 +263,7 @@ void World::setCube(std::shared_ptr<Cube> c, Position<int> pos) {
 };
 
 World::~World() {
-    if (this->genThread != nullptr) {
-        this->updateWorld = false;
-        this->genThread->join();
-    }
+    this->gen_thread = std::jthread{}; // Reset jthread.
 
     this->saveWorld();
     this->chunks.clear();

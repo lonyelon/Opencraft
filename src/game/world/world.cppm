@@ -18,11 +18,10 @@ private:
     int seed;
     int size;
     int chunkCount;
-    bool updateWorld;
 
     ChunkMap chunks;
     std::vector<std::shared_ptr<Chunk>> drawQueue;
-    std::unique_ptr<std::thread> genThread;
+    std::jthread gen_thread;
 public:
     std::mutex chunkMutex, drawMutex;
 
@@ -61,8 +60,6 @@ public:
     std::shared_ptr<Chunk> getChunk(int x, int y, int z) const;
 
     void deleteChunk(std::shared_ptr<Chunk> c);
-
-    bool isWorldUpdating() const;
 
     void addChunkToQueue(std::shared_ptr<Chunk> c);
 

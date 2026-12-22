@@ -187,12 +187,13 @@ void _genChunkOrItsVAO(std::shared_ptr<Chunk> ck, int x, int y, int z, std::weak
 };
 
 /// Updates the world. Gets executed in a separated thread.
-void WorldGenerator::worldUpdate(std::weak_ptr<World> world,
+void WorldGenerator::worldUpdate(std::stop_token stop,
+                                 std::weak_ptr<World> world,
                                  std::shared_ptr<Player> player) {
     const int maxDist = round(game->renderDistance / 16);
 
     if (auto world_lock = world.lock()) {
-        while (world_lock->isWorldUpdating()) {
+        while (!stop.stop_requested()) {
             std::shared_ptr<Cube> c = world_lock->get_cube(Position(player->get_camera()->x,
                                                                     player->get_camera()->y,
                                                                     player->get_camera()->z));
@@ -227,17 +228,14 @@ void WorldGenerator::worldUpdate(std::weak_ptr<World> world,
                         break;
                     }
         
-                    std::vector<std::thread> t;
-                    for (std::size_t k = 0; k < 16 && k + i < data.size(); k++)
-                        t.push_back(std::thread(_genChunkOrItsVAO, 
-                                                ck,
-                                                std::get<0>(data[i + k]),
-                                                std::get<1>(data[i + k]),
-                                                std::get<2>(data[i + k]),
-                                                world));
-    
-                    for (auto& thread: t)
-                        thread.join();
+                    std::vector<std::jthread> t;
+                    for (std::size_t k = 0; k < 8 && k + i < data.size(); k++)
+                        t.emplace_back(std::jthread(_genChunkOrItsVAO, 
+                                                    ck,
+                                                    std::get<0>(data[i + k]),
+                                                    std::get<1>(data[i + k]),
+                                                    std::get<2>(data[i + k]),
+                                                    world));
                 } else {
                     // TODO: Exception here.
                 }

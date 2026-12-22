@@ -23,6 +23,7 @@ export struct WorldGenerator {
                         int threadNumber,
                         int threadCount);
 
-    static void worldUpdate(std::weak_ptr<World> world,
+    static void worldUpdate(std::stop_token stop,
+                            std::weak_ptr<World> world,
                             std::shared_ptr<Player> player);
 };

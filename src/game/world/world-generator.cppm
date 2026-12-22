@@ -4,15 +4,25 @@ import std;
 import engine;
 import :chunk;
 import :player;
+import :world;
 
 export class World;
 
 export struct WorldGenerator {
-    static void genChunkTerrain(Chunk* chunk);
+    static void genChunkTerrain(std::shared_ptr<Chunk> chunk);
 
-    static void genChunksAroundPoint(std::map<Position<int>, Chunk*>* chunks, int* chunkCount, int size, World *w, Position<int> origin, int threadNumber, int threadCount);
+    static void genChunksAroundPoint(ChunkMap *chunks,
+                                     int *chunkCount,
+                                     int size,
+                                     std::weak_ptr<World> w,
+                                     Position<int> origin,
+                                     int threadNumber,
+                                     int threadCount);
 
-    static void genVAOs(std::map<Position<int>, Chunk*> *chunks, int threadNumber, int threadCount);
+    static void genVAOs(ChunkMap *chunks,
+                        int threadNumber,
+                        int threadCount);
 
-    static void worldUpdate(std::shared_ptr<World> world, std::shared_ptr<Player> player);
+    static void worldUpdate(std::weak_ptr<World> world,
+                            std::shared_ptr<Player> player);
 };

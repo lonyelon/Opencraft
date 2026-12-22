@@ -9,9 +9,10 @@ import :world.cube;
 
 export class World;
 
-export class Chunk : public WorldObject {
+export class Chunk : public WorldObject,
+                     public std::enable_shared_from_this<Chunk> {
 private:
-    World *world;
+    std::weak_ptr<World> world;
     std::unique_ptr<Model> chunkModel = nullptr;
 
     std::array<std::shared_ptr<Cube>, CHUNK_SIZE * CHUNK_SIZE * CHUNK_SIZE> cubes;
@@ -24,7 +25,8 @@ public:
     
     static const int W = CHUNK_SIZE, H = CHUNK_SIZE, Z = CHUNK_SIZE;
 
-    Chunk(World *world, Position<int> position) : WorldObject(position), world(world) {}
+    Chunk(std::shared_ptr<World> world, Position<int> position)
+        : world(world), WorldObject(position) {}
 
     std::shared_ptr<Cube> getCube(Position<int> pos);
 
@@ -61,7 +63,7 @@ public:
 
     void draw();
 
-    World *getWorld();
+    std::weak_ptr<World> getWorld();
 
     void setUpdated(bool update) { this->updated = update; };
 

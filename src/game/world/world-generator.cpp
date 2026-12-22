@@ -6,7 +6,7 @@ module game;
 import engine;
 import std;
 
-void WorldGenerator::genChunkTerrain(Chunk* chunk) {
+void WorldGenerator::genChunkTerrain(std::shared_ptr<Chunk> chunk) {
     const float xCoordRed = 750*Cube::size_reduction;
     const float yCoordRed = 750*Cube::size_reduction;
     const float zCoordRed = 750*Cube::size_reduction;
@@ -136,10 +136,10 @@ void WorldGenerator::genChunkTerrain(Chunk* chunk) {
     chunk->save();
 }
 
-void WorldGenerator::genChunksAroundPoint(std::map<Position<int>, Chunk *>* chunks,
+void WorldGenerator::genChunksAroundPoint(ChunkMap *chunks,
                                           int* chunkCount,
                                           int size,
-                                          World* w,
+                                          std::weak_ptr<World> w,
                                           Position<int> origin,
                                           int threadNumber,
                                           int threadCount) {
@@ -147,18 +147,22 @@ void WorldGenerator::genChunksAroundPoint(std::map<Position<int>, Chunk *>* chun
         for (int z = -size/2; z < size/2; z++) {
             for (int y = threadNumber - size/2; y < size/2; y += threadCount) {
                 Position p = Position<int>(x, z, y) + origin;
-                auto chunk = new Chunk(game->getWorld().get(), p);
-                game->getWorld()->chunkMutex.lock();
-                (*chunks)[p] = chunk;
-                (*chunkCount)++;
-                game->getWorld()->chunkMutex.unlock();
-                WorldGenerator::genChunkTerrain((*chunks).at(p));
+                if (auto world_lock = w.lock()) {
+                    auto chunk = std::make_shared<Chunk>(world_lock, p);
+                    world_lock->chunkMutex.lock();
+                    (*chunks)[p] = chunk;
+                    (*chunkCount)++;
+                    world_lock->chunkMutex.unlock();
+                    WorldGenerator::genChunkTerrain((*chunks).at(p));
+                } else {
+                    // TODO: Exception here!
+                }
             }
         }
     }
 }
 
-void WorldGenerator::genVAOs(std::map<Position<int>, Chunk *> *chunks, int threadNumber, int threadCount) {
+void WorldGenerator::genVAOs(ChunkMap *chunks, int threadNumber, int threadCount) {
     auto c = std::next(chunks->begin(), threadNumber);
     std::size_t a = threadNumber;
     auto max = chunks->size();
@@ -169,85 +173,94 @@ void WorldGenerator::genVAOs(std::map<Position<int>, Chunk *> *chunks, int threa
 }
 
 
-void _genChunkOrItsVAO(Chunk *ck, int x, int y, int z, std::shared_ptr<World> world) {
-    Chunk *chunk = world->getChunk(ck->getX() + x, ck->getY() + y, ck->getZ() + z);
-    if (chunk == nullptr) {
-        world->genChunkAt(true, ck->getX() + x, ck->getY() + y, ck->getZ() + z);
-    } else if (!chunk->isGenerated() || !chunk->isUpdated() || !chunk->isDrawn()) {
-        chunk->getVisibleCubes();
-        chunk->genVao();
-        world->addChunkToQueue(chunk);
+void _genChunkOrItsVAO(std::shared_ptr<Chunk> ck, int x, int y, int z, std::weak_ptr<World> world) {
+    if (auto world_lock = world.lock()) {
+        auto chunk = world_lock->getChunk(ck->getX() + x, ck->getY() + y, ck->getZ() + z);
+        if (chunk == nullptr) {
+            world_lock->genChunkAt(true, ck->getX() + x, ck->getY() + y, ck->getZ() + z);
+        } else if (!chunk->isGenerated() || !chunk->isUpdated() || !chunk->isDrawn()) {
+            chunk->getVisibleCubes();
+            chunk->genVao();
+            world_lock->addChunkToQueue(chunk);
+        }
     }
 };
 
 /// Updates the world. Gets executed in a separated thread.
-void WorldGenerator::worldUpdate(std::shared_ptr<World> world, std::shared_ptr<Player> player) {
+void WorldGenerator::worldUpdate(std::weak_ptr<World> world,
+                                 std::shared_ptr<Player> player) {
     const int maxDist = round(game->renderDistance / 16);
 
-    while (world->isWorldUpdating()) {
-        std::shared_ptr<Cube> c = world->get_cube(Position(player->get_camera()->x,
-                                                           player->get_camera()->y,
-                                                           player->get_camera()->z));
-        if (c == nullptr)
-            continue;
-        Chunk *ck = c->getChunk();
-
-        // TODO what the fuck.
-        if (ck == nullptr)
-            continue;
-
-        c = world->get_cube(Position(player->get_camera()->x,
-                                     player->get_camera()->y,
-                                     player->get_camera()->z));
-
-        std::vector<std::tuple<int, int, int>> data;
-        for (int radius = 0; radius < maxDist; radius++)
-            for (int x = -radius; x < radius; x++)
-                for (int y = -radius; y < radius; y++)
-                    for (int z = -radius; z < radius; z++)
-                        data.push_back({x, y, z});
-
-        for (std::size_t i = 0; i < data.size(); i += 8) {
-            std::shared_ptr<Cube> cubeBelowPlayer = world->get_cube(Position(player->get_camera()->x,
-                                                                             player->get_camera()->y,
-                                                                             player->get_camera()->z));
-            Chunk *chunkBelowPlayer = cubeBelowPlayer->getChunk();
-
-            // Chek if player has moved to a new chunk.
-            if (chunkBelowPlayer->getX() != ck->getX() || chunkBelowPlayer->getY() != ck->getY() || chunkBelowPlayer->getZ() != ck->getZ()){
-                break;
+    if (auto world_lock = world.lock()) {
+        while (world_lock->isWorldUpdating()) {
+            std::shared_ptr<Cube> c = world_lock->get_cube(Position(player->get_camera()->x,
+                                                                    player->get_camera()->y,
+                                                                    player->get_camera()->z));
+            if (c == nullptr)
+                continue;
+            auto ck = c->getChunk().lock();
+    
+            // FIXME: What the fuck? how can you be pointing a cube with no chunk?
+            if (!ck)
+                throw std::runtime_error(std::string("Cube has no chunk"));
+    
+            c = world_lock->get_cube(Position(player->get_camera()->x,
+                                              player->get_camera()->y,
+                                              player->get_camera()->z));
+    
+            std::vector<std::tuple<int, int, int>> data;
+            for (int radius = 0; radius < maxDist; radius++)
+                for (int x = -radius; x < radius; x++)
+                    for (int y = -radius; y < radius; y++)
+                        for (int z = -radius; z < radius; z++)
+                            data.push_back({x, y, z});
+    
+            for (std::size_t i = 0; i < data.size(); i += 8) {
+                std::shared_ptr<Cube> cubeBelowPlayer = world_lock->get_cube(Position(player->get_camera()->x,
+                                                                                      player->get_camera()->y,
+                                                                                      player->get_camera()->z));
+                if (auto chunkBelowPlayer = cubeBelowPlayer->getChunk().lock()) {
+                    // Chek if player has moved to a new chunk.
+                    if (chunkBelowPlayer->getX() != ck->getX()
+                        || chunkBelowPlayer->getY() != ck->getY()
+                        || chunkBelowPlayer->getZ() != ck->getZ()) {
+                        break;
+                    }
+        
+                    std::vector<std::thread> t;
+                    for (std::size_t k = 0; k < 16 && k + i < data.size(); k++)
+                        t.push_back(std::thread(_genChunkOrItsVAO, 
+                                                ck,
+                                                std::get<0>(data[i + k]),
+                                                std::get<1>(data[i + k]),
+                                                std::get<2>(data[i + k]),
+                                                world));
+    
+                    for (auto& thread: t)
+                        thread.join();
+                } else {
+                    // TODO: Exception here.
+                }
             }
-
-            std::vector<std::thread> t;
-            for (std::size_t k = 0; k < 16 && k + i < data.size(); k++)
-                t.push_back(std::thread(_genChunkOrItsVAO, 
-                                        ck,
-                                        std::get<0>(data[i + k]),
-                                        std::get<1>(data[i + k]),
-                                        std::get<2>(data[i + k]),
-                                        world));
-
-            for (auto& thread: t)
-                thread.join();
+    
+            //Delete far away chunks.
+            auto chunks = world_lock->getChunks();
+            std::vector<Position<int>> chunksToDelete;
+            for (auto c: chunks) {
+                // TODO fix whatever is causing this
+                if (c.second == nullptr)
+                    break;
+    
+                float dist = pow(c.second->getX() - ck->getX(), 2);
+                dist += pow(c.second->getY() - ck->getY(), 2);
+                dist += pow(c.second->getZ() - ck->getZ(), 2);
+                dist = sqrt(dist);
+    
+                if (dist >= (float) maxDist * 1.25)
+                    chunksToDelete.push_back(c.first);
+            }
+            for (auto c: chunksToDelete)
+                chunks.erase(c);
         }
-
-        //Delete far away chunks.
-        auto chunks = world->getChunks();
-        std::vector<Position<int>> chunksToDelete;
-        for (auto c: chunks) {
-            // TODO fix whatever is causing this
-            if (c.second == nullptr)
-                break;
-
-            float dist = pow(c.second->getX() - ck->getX(), 2);
-            dist += pow(c.second->getY() - ck->getY(), 2);
-            dist += pow(c.second->getZ() - ck->getZ(), 2);
-            dist = sqrt(dist);
-
-            if (dist >= (float) maxDist * 1.25)
-                chunksToDelete.push_back(c.first);
-        }
-        for (auto c: chunksToDelete)
-            chunks.erase(c);
     }
 }

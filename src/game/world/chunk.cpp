@@ -12,87 +12,90 @@ std::array<std::shared_ptr<Cube>, Chunk::W * Chunk::H * Chunk::Z> Chunk::getCube
 
 bool Chunk::isCubeCovered(int x, int y, int z) {
     std::shared_ptr<Cube> c = nullptr;
-    std::shared_ptr<Cube> k = this->world->get_cube(this, Position(x, y, z));
 
-    if (k == nullptr)
-        return false;
+    if (auto world_lock = this->world.lock()) {
+        std::shared_ptr<Cube> k = world_lock->get_cube(weak_from_this(), Position(x, y, z));
 
-    c = this->world->get_cube(this, Position(x, y + 1, z));
-    if (c != nullptr && c->isTransparent() && k->getType() != c->getType())
-        return false;
+        if (k == nullptr)
+            return false;
 
-    c = this->world->get_cube(this, Position(x, y - 1, z));
-    if (c != nullptr && c->isTransparent() && k->getType() != c->getType())
-        return false;
+        c = world_lock->get_cube(weak_from_this(), Position(x, y + 1, z));
+        if (c != nullptr && c->isTransparent() && k->getType() != c->getType())
+            return false;
 
-    c = this->world->get_cube(this, Position(x + 1, y, z));
-    if (c != nullptr && c->isTransparent() && k->getType() != c->getType())
-        return false;
+        c = world_lock->get_cube(weak_from_this(), Position(x, y - 1, z));
+        if (c != nullptr && c->isTransparent() && k->getType() != c->getType())
+            return false;
 
-    c = this->world->get_cube(this, Position(x - 1, y, z));
-    if (c != nullptr && c->isTransparent() && k->getType() != c->getType())
-        return false;
+        c = world_lock->get_cube(weak_from_this(), Position(x + 1, y, z));
+        if (c != nullptr && c->isTransparent() && k->getType() != c->getType())
+            return false;
 
-    c = this->world->get_cube(this, Position(x, y, z + 1));
-    if (c != nullptr && c->isTransparent() && k->getType() != c->getType())
-        return false;
+        c = world_lock->get_cube(weak_from_this(), Position(x - 1, y, z));
+        if (c != nullptr && c->isTransparent() && k->getType() != c->getType())
+            return false;
 
-    c = this->world->get_cube(this, Position(x, y, z - 1));
-    if (c != nullptr && c->isTransparent() && k->getType() != c->getType())
-        return false;
+        c = world_lock->get_cube(weak_from_this(), Position(x, y, z + 1));
+        if (c != nullptr && c->isTransparent() && k->getType() != c->getType())
+            return false;
+
+        c = world_lock->get_cube(weak_from_this(), Position(x, y, z - 1));
+        if (c != nullptr && c->isTransparent() && k->getType() != c->getType())
+            return false;
+    } else {
+        // TODO: exception.
+    }
 
     return true;
 }
 
 void Chunk::getCubeVisibleSides(int x, int y, int z) {
     std::shared_ptr<Cube> c = nullptr;
-    std::shared_ptr<Cube> k = this->world->get_cube(this, Position(x, y, z));
     int n = 1;
 
-    if (k != nullptr) {
-        c = this->world->get_cube(this, Position(x, y + 1, z));
-        if (c != nullptr && c->isTransparent() && k->getType() != c->getType()) {
-            n *= 2;
-        } else if (c == nullptr) {
-            n *= 2;
-        }
+    if (auto world_lock = this->world.lock()) {
+        std::shared_ptr<Cube> k = world_lock->get_cube(weak_from_this(), Position(x, y, z));
+        if (k != nullptr) {
+            c = world_lock->get_cube(weak_from_this(), Position(x, y + 1, z));
+            if (c != nullptr && c->isTransparent() && k->getType() != c->getType())
+                n *= 2;
+            else if (c == nullptr)
+                n *= 2;
 
-        c = this->world->get_cube(this, Position(x, y - 1, z));
-        if (c != nullptr && c->isTransparent() && k->getType() != c->getType()) {
-            n *= 3;
-        } else if (c == nullptr) {
-            n *= 3;
-        }
+            c = world_lock->get_cube(weak_from_this(), Position(x, y - 1, z));
+            if (c != nullptr && c->isTransparent() && k->getType() != c->getType())
+                n *= 3;
+            else if (c == nullptr)
+                n *= 3;
 
-        c = this->world->get_cube(this, Position(x + 1, y, z));
-        if (c != nullptr && c->isTransparent() && k->getType() != c->getType()) {
-            n *= 5;
-        } else if (c == nullptr) {
-            n *= 5;
-        }
+            c = world_lock->get_cube(weak_from_this(), Position(x + 1, y, z));
+            if (c != nullptr && c->isTransparent() && k->getType() != c->getType())
+                n *= 5;
+            else if (c == nullptr)
+                n *= 5;
 
-        c = this->world->get_cube(this, Position(x - 1, y, z));
-        if (c != nullptr && c->isTransparent() && k->getType() != c->getType()) {
-            n *= 7;
-        } else if (c == nullptr) {
-            n *= 7;
-        }
+            c = world_lock->get_cube(weak_from_this(), Position(x - 1, y, z));
+            if (c != nullptr && c->isTransparent() && k->getType() != c->getType())
+                n *= 7;
+            else if (c == nullptr)
+                n *= 7;
 
-        c = this->world->get_cube(this, Position(x, y, z + 1));
-        if (c != nullptr && c->isTransparent() && k->getType() != c->getType()) {
-            n *= 11;
-        } else if (c == nullptr) {
-            n *= 11;
-        }
+            c = world_lock->get_cube(weak_from_this(), Position(x, y, z + 1));
+            if (c != nullptr && c->isTransparent() && k->getType() != c->getType())
+                n *= 11;
+            else if (c == nullptr)
+                n *= 11;
 
-        c = this->world->get_cube(this, Position(x, y, z - 1));
-        if (c != nullptr && c->isTransparent() && k->getType() != c->getType()) {
-            n *= 13;
-        } else if (c == nullptr) {
-            n *= 13;
-        }
+            c = world_lock->get_cube(weak_from_this(), Position(x, y, z - 1));
+            if (c != nullptr && c->isTransparent() && k->getType() != c->getType())
+                n *= 13;
+            else if (c == nullptr)
+                n *= 13;
 
-        k->setSides(n);
+            k->setSides(n);
+        }
+    } else {
+        // TODO: exception.
     }
 }
 
@@ -253,7 +256,7 @@ void Chunk::load() {
     }
 }
 
-World *Chunk::getWorld() {
+std::weak_ptr<World> Chunk::getWorld() {
     return this->world;
 }
 
@@ -299,37 +302,39 @@ void Chunk::setCube(std::shared_ptr<Cube> c, Position<int> pos, bool lockMutex) 
         this->mutex.lock();
     c->setPos(p);
     c->setChunkPos(pos);
-    c->setChunk(this);
+    c->setChunk(weak_from_this());
     this->cubes[pos.x + pos.y * Chunk::W + pos.z * Chunk::H * Chunk::W] = c;
 
-    if (pos.x == 0) {
-        Chunk* chunk = this->world->getChunk(this->position.x - 1, this->position.y, this->position.z);
-        if (chunk != nullptr)
-            chunk->setUpdated(false);
-    } else if (pos.x == Chunk::W - 1) {
-        Chunk* chunk = this->world->getChunk(this->position.x + 1, this->position.y, this->position.z);
-        if (chunk != nullptr)
-            chunk->setUpdated(false);
-    }
+    if (auto world_lock = this->world.lock()) {
+        if (pos.x == 0) {
+            auto chunk = world_lock->getChunk(this->position.x - 1, this->position.y, this->position.z);
+            if (chunk != nullptr)
+                chunk->setUpdated(false);
+        } else if (pos.x == Chunk::W - 1) {
+            auto chunk = world_lock->getChunk(this->position.x + 1, this->position.y, this->position.z);
+            if (chunk != nullptr)
+                chunk->setUpdated(false);
+        }
 
-    if (pos.y == 0) {
-        Chunk* chunk = this->world->getChunk(this->position.x, this->position.y - 1, this->position.z);
-        if (chunk != nullptr) 
-            chunk->setUpdated(false);
-    } else if (pos.y == Chunk::H - 1) {
-        Chunk* chunk = this->world->getChunk(this->position.x, this->position.y + 1, this->position.z);
-        if (chunk != nullptr)
-            chunk->setUpdated(false);
-    }
+        if (pos.y == 0) {
+            auto chunk = world_lock->getChunk(this->position.x, this->position.y - 1, this->position.z);
+            if (chunk != nullptr) 
+                chunk->setUpdated(false);
+        } else if (pos.y == Chunk::H - 1) {
+            auto chunk = world_lock->getChunk(this->position.x, this->position.y + 1, this->position.z);
+            if (chunk != nullptr)
+                chunk->setUpdated(false);
+        }
 
-    if (pos.z == 0) {
-        Chunk* chunk = this->world->getChunk(this->position.x, this->position.y, this->position.z - 1);
-        if (chunk != nullptr)
-            chunk->setUpdated(false);
-    } else if (pos.z == Chunk::Z - 1) {
-        Chunk* chunk = this->world->getChunk(this->position.x, this->position.y, this->position.z + 1);
-        if (chunk != nullptr)
-            chunk->setUpdated(false);
+        if (pos.z == 0) {
+            auto chunk = world_lock->getChunk(this->position.x, this->position.y, this->position.z - 1);
+            if (chunk != nullptr)
+                chunk->setUpdated(false);
+        } else if (pos.z == Chunk::Z - 1) {
+            auto chunk = world_lock->getChunk(this->position.x, this->position.y, this->position.z + 1);
+            if (chunk != nullptr)
+                chunk->setUpdated(false);
+        }
     }
 
     this->updated = false;

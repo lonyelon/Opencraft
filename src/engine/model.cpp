@@ -8,9 +8,10 @@ import std;
 Model::Model(std::string path) {
     path = "./bin/models/" + path;
     FILE *f = fopen(path.c_str(), "r");
-    // TODO: Trow exception.
-    //if (f == nullptr)
-    //    return nullptr;
+    if (f == nullptr)
+        throw std::invalid_argument(
+            std::format("Could not open file {}", path)
+        );
 
     int size;
     fscanf(f, "V %d", &size);
@@ -38,7 +39,6 @@ Model::Model(std::string path) {
 void Model::setVertex(std::vector<float> vertex) {
     this->vertex = vertex;
 }
-
 
 void Model::setTextureCoords(std::vector<int> textureCoords) {
     this->textureCoords = textureCoords;

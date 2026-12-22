@@ -9,7 +9,9 @@ import engine;
 import :chunk;
 import :world.cube;
 
-export class World {
+export typedef std::map<Position<int>, std::shared_ptr<Chunk>> ChunkMap;
+
+export class World : public std::enable_shared_from_this<World> {
 private:
     std::string name;
 
@@ -18,8 +20,8 @@ private:
     int chunkCount;
     bool updateWorld;
 
-    std::map<Position<int>, Chunk*> chunks;
-    std::vector<Chunk *> drawQueue;
+    ChunkMap chunks;
+    std::vector<std::shared_ptr<Chunk>> drawQueue;
     std::unique_ptr<std::thread> genThread;
 public:
     std::mutex chunkMutex, drawMutex;
@@ -39,8 +41,8 @@ public:
     void setCube(std::shared_ptr<Cube> c, Position<int> pos);
 
     std::shared_ptr<Cube> get_cube(Position<int> pos) const;
-
-    std::shared_ptr<Cube> get_cube(Chunk *c, Position<int> pos) const;
+    std::shared_ptr<Cube> get_cube(std::weak_ptr<Chunk> c,
+                                   Position<int> pos) const;
 
     std::shared_ptr<Cube> get_cube(Position<float> position) const {
         return this->get_cube(Position<int>((int) round(position.x*Cube::size_reduction),
@@ -54,15 +56,15 @@ public:
 
     int getChunkCount() const;
 
-    std::map<Position<int>, Chunk*> getChunks() const;
+    ChunkMap getChunks() const;
 
-    Chunk *getChunk(int x, int y, int z) const;
+    std::shared_ptr<Chunk> getChunk(int x, int y, int z) const;
 
-    void deleteChunk(Chunk *c);
+    void deleteChunk(std::shared_ptr<Chunk> c);
 
     bool isWorldUpdating() const;
 
-    void addChunkToQueue(Chunk *c);
+    void addChunkToQueue(std::shared_ptr<Chunk> c);
 
     void draw();
 

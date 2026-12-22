@@ -39,7 +39,7 @@ void World::genChunkAt(bool draw, int x, int y, int z) {
     if (this->getChunk(x, y, z) != nullptr)
         return;
 
-    Chunk *c = new Chunk(game->getWorld().get(), Position(x, y, z));
+    auto c = std::make_shared<Chunk>(game->getWorld(), Position(x, y, z));
 
     chunkMutex.lock();
     this->chunks.insert(std::make_pair(Position(x, y, z), c));
@@ -54,23 +54,18 @@ void World::genChunkAt(bool draw, int x, int y, int z) {
     }
 }
 
-/*
-	Adds a chunk to the drawing queue so it can wait to get drawn.
-*/
-void World::addChunkToQueue(Chunk *c) {
+/// Adds a chunk to the drawing queue so it can wait to get drawn.
+void World::addChunkToQueue(std::shared_ptr<Chunk> c) {
     drawMutex.lock();
     this->drawQueue.push_back(c);
     drawMutex.unlock();
 }
 
-/*
-	Deletes a chunk from memory.
-*/
-void World::deleteChunk(Chunk *c) {
-    Chunk *k = this->chunks[c->position];
+/// Deletes a chunk from memory.
+void World::deleteChunk(std::shared_ptr<Chunk> c) {
+    auto k = this->chunks[c->position];
     chunkMutex.lock();
     if (k != nullptr) {
-        delete (c);
         this->chunks.erase(k->position);
         this->chunkCount--;
     }
@@ -83,9 +78,9 @@ void World::genChunks() {
     printf("Reserving memory for the world...\n");
 
     this->updateWorld = false;
-    if (this->genThread != nullptr) this->genThread->join();
-    for (auto mapPair: this->chunks)
-        delete (mapPair.second);
+    if (this->genThread != nullptr)
+        this->genThread->join();
+    // TODO: clear map.
     this->chunks.clear();
     this->chunkCount = 0;
 
@@ -117,7 +112,7 @@ void World::genChunks() {
                            &(this->chunks),
                            &(this->chunkCount),
                            this->size,
-                           this,
+                           weak_from_this(),
                            playerChunkPosition,
                            i,
                            threadCount);
@@ -168,7 +163,7 @@ void World::draw() {
 }
 
 std::shared_ptr<Cube> World::get_cube(Position<int> pos) const {
-    Chunk *c = nullptr;
+    std::shared_ptr<Chunk> c = nullptr;
 
     int chunkX = floor((float) pos.x / Chunk::W);
     int chunkY = floor((float) pos.y / Chunk::H);
@@ -186,21 +181,22 @@ std::shared_ptr<Cube> World::get_cube(Position<int> pos) const {
     return c->getCube(newPos);
 }
 
-/*
-	Returns a cube by it's coordinates, but first it checks it's own chunk.
-*/
+/// Returns a cube by it's coordinates, but first it checks it's own chunk.
+std::shared_ptr<Cube> World::get_cube(std::weak_ptr<Chunk> k, Position<int> pos) const {
+    int chunkX = floor((float) pos.x / Chunk::W),
+        chunkY = floor((float) pos.y / Chunk::H),
+        chunkZ = floor((float) pos.z / Chunk::Z);
 
-std::shared_ptr<Cube> World::get_cube(Chunk *k, Position<int> pos) const {
-    int chunkX = floor((float) pos.x / Chunk::W);
-    int chunkY = floor((float) pos.y / Chunk::H);
-    int chunkZ = floor((float) pos.z / Chunk::Z);
-
-    if (k != nullptr && k->getX() == chunkX && k->getY() == chunkY && k->getZ() == chunkZ) {
-        auto cubePos = Position(pos.x - k->getX() * Chunk::W,
-                                pos.y - k->getY() * Chunk::H,
-                                pos.z - k->getZ() * Chunk::Z);
-        std::shared_ptr<Cube> cube = k->getCube(cubePos);
-        return cube;
+    if (auto chunk_lock = k.lock()) {
+      if (chunk_lock->getX() == chunkX
+          && chunk_lock->getY() == chunkY
+          && chunk_lock->getZ() == chunkZ) {
+            auto cubePos = Position(pos.x - chunk_lock->getX() * Chunk::W,
+                                    pos.y - chunk_lock->getY() * Chunk::H,
+                                    pos.z - chunk_lock->getZ() * Chunk::Z);
+            std::shared_ptr<Cube> cube = chunk_lock->getCube(cubePos);
+            return cube;
+        }
     }
 
     return this->get_cube(pos);
@@ -218,14 +214,13 @@ int World::getChunkCount() const {
     return this->chunkCount;
 }
 
-std::map<Position<int>, Chunk *> World::getChunks() const {
+ChunkMap World::getChunks() const {
     return this->chunks;
 }
 
-/*
-	Get's a chunk by it's coordinates.
-*/
-Chunk *World::getChunk(int x, int y, int z) const {
+
+/// Get's a chunk by it's coordinates.
+std::shared_ptr<Chunk> World::getChunk(int x, int y, int z) const {
     try {
         return this->chunks.at(Position(x, y, z));
     } catch (const std::out_of_range &) {
@@ -262,7 +257,7 @@ void World::setCube(std::shared_ptr<Cube> c, Position<int> pos) {
     int y = floor((float) pos.y / Chunk::H);
     int z = floor((float) pos.z / Chunk::Z);
 
-    Chunk *chunk = this->getChunk(x, y, z);
+    auto chunk = this->getChunk(x, y, z);
     if (chunk != nullptr) {
         Position<int> newPos = pos + Position(
             -1 * x * Chunk::W,

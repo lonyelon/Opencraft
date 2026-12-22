@@ -9,7 +9,7 @@ export class Chunk;
 
 export class Cube : public WorldObject {
 protected:
-    Chunk *chunk = nullptr;
+    std::weak_ptr<Chunk> chunk;
     CubeType type = CubeType::air;
 
     int sides = 1;
@@ -18,13 +18,17 @@ protected:
     bool transparent = true;
 
 public:
-    static constexpr float size_reduction = 4.0f;
+    static constexpr float size_reduction = 1.0f;
 
     Cube() = default;
 
-    Cube(Chunk *c, int x, int y, int z) : WorldObject(Position(x, y, z)), chunk(c) {};
+    Cube(std::weak_ptr<Chunk> chunk, int x, int y, int z)
+      : WorldObject(Position(x, y, z)),
+        chunk(chunk) {};
 
-    Cube(Chunk *c, Position<int> p) : WorldObject(p), chunk(c) {};
+    Cube(std::weak_ptr<Chunk> chunk, Position<int> position)
+      : WorldObject(position),
+        chunk(chunk) {};
 
     void setPos(Position<int> p);
 
@@ -34,7 +38,7 @@ public:
 
     void setChunkPos(Position<int> pos) { this->chunkPos = pos; };
 
-    void setChunk(Chunk *c) { this->chunk = c; };
+    void setChunk(std::weak_ptr<Chunk> chunk) { this->chunk = chunk; };
 
     CubeType getType() const;
 
@@ -48,7 +52,7 @@ public:
 
     int getZ() const { return this->position.z; };
 
-    Chunk *getChunk() const { return this->chunk; };
+    std::weak_ptr<Chunk> getChunk() const { return this->chunk; };
 
     bool isTransparent() const { return this->transparent; }
 

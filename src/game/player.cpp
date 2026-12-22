@@ -19,10 +19,10 @@ Player::Player(std::weak_ptr<World> world) {
 }
 
 void Player::move(float movement_x, float movement_y, float movement_z) {
-    const float T = 0.05;
-    const float B = 1.70;
-    const float W = 0.6;
-    const float Z = 0.6;
+    const float T = 0.05,
+                B = 1.70,
+                W = 0.6,
+                Z = 0.6;
 
     movement_x *= this->movementSpeed;
     movement_y *= this->movementSpeed;
@@ -154,11 +154,12 @@ void Player::breakCube() const {
     }
 
     Position<int> pos = c->getChunkPos();
-    c->getChunk()->setCube(std::make_shared<Air>(), pos);
-    c->getChunk()->getVisibleCubes();
-    c->getChunk()->genVao();
+    auto cube_chunk = c->getChunk().lock();
+    cube_chunk->setCube(std::make_shared<Air>(), pos);
+    cube_chunk->getVisibleCubes();
+    cube_chunk->genVao();
 
-    Chunk *c0 = c->getChunk();
+    auto c0 = c->getChunk().lock();
 
     // TODO: Move this to the world or chunk class
 
@@ -213,9 +214,10 @@ void Player::placeCube() const {
     }
 
     Position<int> pos = c0->getChunkPos();
-    c0->getChunk()->setCube(getCubeObj(this->selectedCube), pos);
-    c0->getChunk()->getVisibleCubes();
-    c0->getChunk()->genVao();
+    auto c0_chunk = c0->getChunk().lock();
+    c0_chunk->setCube(getCubeObj(this->selectedCube), pos);
+    c0_chunk->getVisibleCubes();
+    c0_chunk->genVao();
 }
 
 std::shared_ptr<Camera> Player::get_camera() {

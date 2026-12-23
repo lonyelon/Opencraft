@@ -12,7 +12,7 @@ protected:
     std::weak_ptr<Chunk> chunk;
     CubeType type = CubeType::air;
 
-    int sides = 1;
+    unsigned int sides = 0;
     Position<int> chunkPos = Position(0, 0, 0);
 
     bool transparent = true;
@@ -47,9 +47,7 @@ public:
     void getVertex(std::vector<float> *v, std::vector<int> *i) const;
 
     int getX() const { return this->position.x; };
-
     int getY() const { return this->position.y; };
-
     int getZ() const { return this->position.z; };
 
     std::weak_ptr<Chunk> getChunk() const { return this->chunk; };

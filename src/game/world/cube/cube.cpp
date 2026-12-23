@@ -15,8 +15,8 @@ CubeType Cube::getType() const {
 }
 
 void Cube::getVertex(std::vector<float> *v, std::vector<int> *i) const {
-    const int texFileSize = 16;
-    const int texFileSizeX = 6;
+    const int texFileSize = 16,
+              texFileSizeX = 6;
 
     std::vector<float> vertex;
     std::vector<int> textureCoords;
@@ -36,41 +36,35 @@ void Cube::getVertex(std::vector<float> *v, std::vector<int> *i) const {
     }
 
     for (std::size_t k = 0; k < vertex.size(); k += 3) {
-        if (this->type != CubeType::grass) {
-            if (k >= 0 * 3 && k < 6 * 3 && this->sides % 11 != 0) continue;
-            if (k >= 6 * 3 && k < 12 * 3 && this->sides % 2 != 0) continue;
-            if (k >= 12 * 3 && k < 18 * 3 && this->sides % 5 != 0) continue;
-            if (k >= 18 * 3 && k < 24 * 3 && this->sides % 7 != 0) continue;
-            if (k >= 24 * 3 && k < 30 * 3 && this->sides % 3 != 0) continue;
-            if (k >= 30 * 3 && k < 36 * 3 && this->sides % 13 != 0) continue;
-        }
+        if (this->type != CubeType::grass
+            && ((k >= 0 * 3 && k < 6 * 3 && (this->sides & (1u << 4)) == 0)
+                || (k >= 6 * 3 && k < 12 * 3 && (this->sides & (1u << 0)) == 0)
+                || (k >= 12 * 3 && k < 18 * 3 && (this->sides & (1u << 2)) == 0)
+                || (k >= 18 * 3 && k < 24 * 3 && (this->sides & (1u << 3)) == 0)
+                || (k >= 24 * 3 && k < 30 * 3 && (this->sides & (1u << 1)) == 0)
+                || (k >= 30 * 3 && k < 36 * 3 && (this->sides & (1u << 5)) == 0)))
+            continue;
 
         v->push_back((vertex[k + 0] + this->position.x)/Cube::size_reduction);
         v->push_back((vertex[k + 1] + this->position.y)/Cube::size_reduction);
         v->push_back((vertex[k + 2] + this->position.z)/Cube::size_reduction);
 
-        float texCoordX = textureCoords[2 * (k / 3)];
-        float texCoordY = textureCoords[2 * (k / 3) + 1];
-
+        float texCoordX = textureCoords[2 * (k / 3)],
+              texCoordY = textureCoords[2 * (k / 3) + 1];
         v->push_back(texCoordX / (float) texFileSizeX);
         v->push_back(texCoordY / (float) texFileSize + (this->getType() - 1) / (float) texFileSize);
     }
 
     for (std::size_t k = 0; k < vertex.size() / 3; k++) {
-        if (this->type != CubeType::grass) {
-            if (k >= 0 && k < 6 && this->sides % 11 != 0) continue;
-            if (k >= 6 && k < 12 && this->sides % 2 != 0) continue;
-            if (k >= 12 && k < 18 && this->sides % 5 != 0) continue;
-            if (k >= 18 && k < 24 && this->sides % 7 != 0) continue;
-            if (k >= 24 && k < 30 && this->sides % 3 != 0) continue;
-            if (k >= 30 && k < 36 && this->sides % 13 != 0) continue;
-        }
-
-        if (i->size() != 0) {
-            i->push_back((*i)[i->size() - 1] + 1);
-        } else {
-            i->push_back(0);
-        }
+        if (this->type != CubeType::grass
+            && ((k >= 0 && k < 6 && (this->sides & (1u << 4)) == 0)
+                || (k >= 6 && k < 12 && (this->sides & (1u << 0)) == 0)
+                || (k >= 12 && k < 18 && (this->sides & (1u << 2)) == 0)
+                || (k >= 18 && k < 24 && (this->sides & (1u << 3)) == 0)
+                || (k >= 24 && k < 30 && (this->sides & (1u << 1)) == 0)
+                || (k >= 30 && k < 36 && (this->sides & (1u << 5)) == 0)))
+            continue;
+        i->push_back(i->size() != 0 ? (*i)[i->size() - 1] + 1 : 0);
     }
 }
 

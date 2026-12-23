@@ -10,6 +10,12 @@ std::array<std::shared_ptr<Cube>, Chunk::W * Chunk::H * Chunk::Z> Chunk::getCube
     return this->cubes;
 }
 
+#define checkCubeIsTransparent(x, y, z)                  \
+            c = world_lock->get_cube(weak_from_this(),   \
+                                     Position(x, y, z)); \
+            if (c != nullptr && c->isTransparent()       \
+                && k->getType() != c->getType())         \
+                return false;
 bool Chunk::isCubeCovered(int x, int y, int z) {
     std::shared_ptr<Cube> c = nullptr;
 
@@ -19,29 +25,12 @@ bool Chunk::isCubeCovered(int x, int y, int z) {
         if (k == nullptr)
             return false;
 
-        c = world_lock->get_cube(weak_from_this(), Position(x, y + 1, z));
-        if (c != nullptr && c->isTransparent() && k->getType() != c->getType())
-            return false;
-
-        c = world_lock->get_cube(weak_from_this(), Position(x, y - 1, z));
-        if (c != nullptr && c->isTransparent() && k->getType() != c->getType())
-            return false;
-
-        c = world_lock->get_cube(weak_from_this(), Position(x + 1, y, z));
-        if (c != nullptr && c->isTransparent() && k->getType() != c->getType())
-            return false;
-
-        c = world_lock->get_cube(weak_from_this(), Position(x - 1, y, z));
-        if (c != nullptr && c->isTransparent() && k->getType() != c->getType())
-            return false;
-
-        c = world_lock->get_cube(weak_from_this(), Position(x, y, z + 1));
-        if (c != nullptr && c->isTransparent() && k->getType() != c->getType())
-            return false;
-
-        c = world_lock->get_cube(weak_from_this(), Position(x, y, z - 1));
-        if (c != nullptr && c->isTransparent() && k->getType() != c->getType())
-            return false;
+        checkCubeIsTransparent(x, y + 1, z);
+        checkCubeIsTransparent(x, y - 1, z);
+        checkCubeIsTransparent(x + 1, y, z);
+        checkCubeIsTransparent(x - 1, y, z);
+        checkCubeIsTransparent(x, y, z + 1);
+        checkCubeIsTransparent(x, y, z - 1);
     } else {
         // TODO: exception.
     }
@@ -49,49 +38,27 @@ bool Chunk::isCubeCovered(int x, int y, int z) {
     return true;
 }
 
+#define getSidesFor(x, y, z, bit)                                          \
+            c = world_lock->get_cube(weak_from_this(), Position(x, y, z)); \
+            if (c != nullptr                                               \
+                && c->isTransparent()                                      \
+                && k->getType() != c->getType())                           \
+                n |= 1u << bit;                                            \
+            else if (c == nullptr)                                         \
+                n |= 1u << bit;
 void Chunk::getCubeVisibleSides(int x, int y, int z) {
     std::shared_ptr<Cube> c = nullptr;
-    int n = 1;
+    unsigned int n = 0;
 
     if (auto world_lock = this->world.lock()) {
         std::shared_ptr<Cube> k = world_lock->get_cube(weak_from_this(), Position(x, y, z));
         if (k != nullptr) {
-            c = world_lock->get_cube(weak_from_this(), Position(x, y + 1, z));
-            if (c != nullptr && c->isTransparent() && k->getType() != c->getType())
-                n *= 2;
-            else if (c == nullptr)
-                n *= 2;
-
-            c = world_lock->get_cube(weak_from_this(), Position(x, y - 1, z));
-            if (c != nullptr && c->isTransparent() && k->getType() != c->getType())
-                n *= 3;
-            else if (c == nullptr)
-                n *= 3;
-
-            c = world_lock->get_cube(weak_from_this(), Position(x + 1, y, z));
-            if (c != nullptr && c->isTransparent() && k->getType() != c->getType())
-                n *= 5;
-            else if (c == nullptr)
-                n *= 5;
-
-            c = world_lock->get_cube(weak_from_this(), Position(x - 1, y, z));
-            if (c != nullptr && c->isTransparent() && k->getType() != c->getType())
-                n *= 7;
-            else if (c == nullptr)
-                n *= 7;
-
-            c = world_lock->get_cube(weak_from_this(), Position(x, y, z + 1));
-            if (c != nullptr && c->isTransparent() && k->getType() != c->getType())
-                n *= 11;
-            else if (c == nullptr)
-                n *= 11;
-
-            c = world_lock->get_cube(weak_from_this(), Position(x, y, z - 1));
-            if (c != nullptr && c->isTransparent() && k->getType() != c->getType())
-                n *= 13;
-            else if (c == nullptr)
-                n *= 13;
-
+            getSidesFor(x, y + 1, z, 0);
+            getSidesFor(x, y - 1, z, 1);
+            getSidesFor(x + 1, y, z, 2);
+            getSidesFor(x - 1, y, z, 3);
+            getSidesFor(x, y, z + 1, 4);
+            getSidesFor(x, y, z - 1, 5);
             k->setSides(n);
         }
     } else {

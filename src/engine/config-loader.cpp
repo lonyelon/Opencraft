@@ -15,27 +15,18 @@ ConfigLoader::ConfigLoader(std::string path) : path(path) {
 }
 
 std::tuple<std::string, std::string> ConfigLoader::loadConfigPair(std::string input) {
-    std::size_t i;
+    const std::regex regex(R"(^([\w\.]+)\s*=\s*(\w+)\s*$)");
+    std::smatch m;
 
-    std::string name, value;
-
-    for (i = 0; i < input.size() && input[i] != '='; i++) {
-        name += input[i];
-    }
-
-    for (i++; i < input.size(); i++) {
-        value += input[i];
-    }
-
-    return std::make_tuple(name, value);
+    if (regex_search(input, m, regex))
+        return std::make_tuple(m[1].str(), m[2].str());
+    return std::make_tuple("", "");
 }
 
 std::string ConfigLoader::getString(std::string name) {
-    for (auto t: this->data) {
-        if (std::get<0>(t).compare(name) == 0) {
+    for (auto t: this->data)
+        if (std::get<0>(t).compare(name) == 0)
             return std::get<1>(t);
-        }
-    }
     return "";
 }
 
@@ -45,6 +36,7 @@ int ConfigLoader::getInt(std::string name) {
     try {
         return std::stof(result.c_str());
     } catch (std::exception *e) {
+        std::println("fhfkjfds");
         return 0;
     }
 }
@@ -61,8 +53,7 @@ float ConfigLoader::getFloat(std::string name) {
 
 std::vector<std::string> ConfigLoader::getVariables() {
     std::vector<std::string> result;
-    for (auto t: this->data) {
+    for (auto t: this->data)
         result.push_back(std::get<0>(t));
-    }
     return result;
 }

@@ -36,6 +36,7 @@ KeyHandler::KeyHandler() {
     auto key_names = config_loader->getVariables();
     for (auto &key_name : key_names) {
         auto key_code = config_loader->getInt(key_name);
+        std::println("fdsfsffds");
         auto key_data = std::make_shared<KeyData>(key_code,
                                                  0,
                                                  key_name);
